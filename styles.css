@@ -141,3 +141,5 @@ th{text-align:left;font-weight:400;color:var(--muted)}
 .secret{font-family:Consolas,monospace;font-size:1.1rem;overflow-wrap:anywhere;user-select:all}
 details.card summary{cursor:pointer}
 label.row{cursor:pointer}
+
+.art{width:96px;height:96px;object-fit:cover;border-radius:14px}

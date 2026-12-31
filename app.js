@@ -6,8 +6,8 @@ const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const today = () => iso(new Date());
-const fmt = (d, o) => new Intl.DateTimeFormat('es-DO', o).format(d);
+const today = () => iso(ahora());
+const fmt = (d, o) => new Intl.DateTimeFormat(locale(), o).format(d);
 // Las horas se guardan como HH:mm y se muestran en formato de 12 horas.
 const hora = t => t ? fmt(new Date(2000, 0, 1, ...t.split(':').map(Number)), { hour: 'numeric', minute: '2-digit', hour12: true }) : '';
 const nice = s => fmt(parse(s), { weekday: 'short', day: 'numeric', month: 'short' });
@@ -49,7 +49,7 @@ function itemsOn(day) {
 
 /* ---------- diarias y gym ---------- */
 // El "día de juego" cambia a la hora de reinicio de cada juego.
-function gameDay(g, now = new Date()) {
+function gameDay(g, now = ahora()) {
   const [h, m] = (g.reset || '00:00').split(':').map(Number);
   return iso(new Date(now.getTime() - (h * 60 + m) * 60000));
 }
@@ -69,7 +69,7 @@ function gymProgress(day, date) {
   return { done, total, pct: total ? Math.round(done * 100 / total) : 0 };
 }
 // Fecha de esta semana (lunes a domingo) que corresponde al día de la rutina.
-const dateOfWeekday = wd => iso(addDays(monday(new Date()), (wd + 6) % 7));
+const dateOfWeekday = wd => iso(addDays(monday(ahora()), (wd + 6) % 7));
 
 /* ---------- piezas de UI ---------- */
 const bar = p => `<div class="bar"><i style="width:${p}%"></i></div>`;
@@ -112,21 +112,21 @@ function miniCal(anchor, big = false) {
 function upcoming(days = 14) {
   const out = [];
   for (let i = 0; i < days; i++) {
-    const s = iso(addDays(new Date(), i));
+    const s = iso(addDays(ahora(), i));
     itemsOn(s).filter(x => !x.done).forEach(x => out.push({ ...x, on: s }));
   }
   return out;
 }
 
 function notifications() {
-  const out = [], now = new Date(), t = today();
+  const out = [], now = ahora(), t = today();
   alive('tasks').filter(x => !x.done && x.date && x.date < t).forEach(x => out.push(`⚠ Vencida: ${x.title}`));
   itemsOn(t).filter(x => !x.done).forEach(x => out.push(`📌 Hoy ${hora(x.time)}: ${x.title}`));
   dailyGames().forEach(g => {
     if (check(gameKey(g))) return;
     if ((g.slot === 'Mañana' && now.getHours() >= 6) || (g.slot === 'Noche' && now.getHours() >= 20)) out.push(`🎮 Diarias pendientes: ${g.name}`);
   });
-  duePayments().filter(x => x.date > t && x.date <= iso(addDays(new Date(), 3))).forEach(x => out.push(`💳 Vence ${nice(x.date)}: ${x.title}`));
+  duePayments().filter(x => x.date > t && x.date <= iso(addDays(ahora(), 3))).forEach(x => out.push(`💳 Vence ${nice(x.date)}: ${x.title}`));
   const habits = habitsToday().filter(h => !check(habitKey(h, t)));
   if (habits.length && now.getHours() >= 18) out.push(`🌱 Hábitos pendientes: ${habits.length}`);
   const gym = gymFor(t);
@@ -145,7 +145,7 @@ const VIEWS = {
   tec: techView,
   correo: mailView,
   inicio() {
-    const h = new Date().getHours(), t = today();
+    const h = ahora().getHours(), t = today();
     const greet = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
     const tasks = alive('tasks'), pending = tasks.filter(x => !x.done);
     const doneToday = tasks.filter(x => x.done && x.doneOn === t).length;
@@ -154,7 +154,7 @@ const VIEWS = {
     const gym = gymFor(t), gp = gym && gymProgress(gym, t);
     const stat = (label, value, pct) => `<div class="stat"><span class="muted">${label}</span><b>${value}</b>${pct === undefined ? '' : bar(pct)}</div>`;
     const chart = [...Array(7)].map((_, i) => {
-      const d = addDays(new Date(), i - 6), n = tasks.filter(x => x.done && x.doneOn === iso(d)).length;
+      const d = addDays(ahora(), i - 6), n = tasks.filter(x => x.done && x.doneOn === iso(d)).length;
       return { d, n };
     });
     const max = Math.max(1, ...chart.map(c => c.n));
@@ -163,9 +163,9 @@ const VIEWS = {
       return `<div class="row"><div class="grow">${esc(c.title)}<div class="muted">${nice(c.date)}</div></div><b>${n > 0 ? n + ' días' : n === 0 ? '¡Hoy!' : 'hace ' + -n + ' días'}</b>${btn('edit-countdown', '✎', `data-id="${c.id}" aria-label="Editar"`)}</div>`;
     }).join('');
     const next = upcoming().slice(0, 6).map(x => `<div class="row"><span class="dot" style="background:${esc(x.color || '#8b5cf6')}"></span><div class="grow">${esc(x.title)}<div class="muted">${nice(x.on)} ${esc(hora(x.time))}</div></div></div>`).join('');
-    return `<section class="card hero"><div><h1>${greet}${S.settings.name ? ', ' + esc(S.settings.name) : ''}</h1><div class="muted">${fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+    return `<section class="card hero"><div><h1>${greet}${S.settings.name ? ', ' + esc(S.settings.name) : ''}</h1><div class="muted">${fmt(ahora(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <p>${dueToday.length} tareas para hoy · ${games.length - gDone} diarias por hacer · ${gym ? esc(gym.name) : 'descanso de gym'}</p></div>
-        <div class="clock" id="clock"></div></section>
+        <div class="wrap">${artImg()}<div class="clock" id="clock"></div></div></section>
       <div class="stats">${stat('Pendientes', pending.length + (games.length - gDone) + (gym && gp.pct < 100 ? 1 : 0) + habitsToday().filter(h => !check(habitKey(h, t))).length)}${stat('Completadas hoy', doneToday)}${stat('Diarias', `${gDone}/${games.length}`, games.length ? gDone * 100 / games.length : 0)}${stat('Gym de hoy', gym ? gp.pct + '%' : 'Descanso', gym ? gp.pct : undefined)}</div>
       <div class="grid">
         ${card('Diarias', games.map(gameRow).join('') || empty('Sin juegos.'))}
@@ -183,7 +183,7 @@ const VIEWS = {
   },
 
   tareas() {
-    const t = today(), ws = iso(monday(new Date())), we = iso(addDays(monday(new Date()), 6)), f = ui.taskFilter;
+    const t = today(), ws = iso(monday(ahora())), we = iso(addDays(monday(ahora()), 6)), f = ui.taskFilter;
     const filters = [['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes'], ['todas', 'Pendientes'], ['historial', 'Historial']];
     const list = alive('tasks').filter(x => {
       if (f === 'historial') return x.done;
@@ -229,7 +229,7 @@ const VIEWS = {
         <div class="wrap sets">${sets}${e.sets > 1 ? `<input class="weight" inputmode="decimal" placeholder="peso" aria-label="Peso de ${esc(e.name)}" data-change="weight" data-name="${esc(e.name)}" value="${esc(w)}">` : ''}${e.rest ? btn('rest', '⏱', `data-rest="${esc(e.rest)}" aria-label="Iniciar descanso"`) : ''}</div></div>
         ${btn('edit-ex', '✎', `data-day="${day.id}" data-ex="${e.id}" aria-label="Editar ejercicio"`)}</div>`;
     }).join('');
-    const history = [...Array(28)].map((_, i) => addDays(new Date(), i - 27)).map(d => {
+    const history = [...Array(28)].map((_, i) => addDays(ahora(), i - 27)).map(d => {
       const g = gymFor(iso(d)); return g ? { d: iso(d), name: g.name, ...gymProgress(g, iso(d)) } : null;
     }).filter(x => x && x.done).reverse();
     return `<div class="days">${days.map(d => btn('gym-day', `${WEEKDAYS[d.weekday].slice(0, 3)} · ${esc(d.name)}`, `data-id="${d.id}"`, d.id === day.id ? 'on' : '')).join('')}</div>
@@ -257,11 +257,12 @@ const VIEWS = {
 
   ajustes() {
     const s = S.settings;
-    const sel = (k, opts) => `<select data-change="setting" data-k="${k}">${opts.map(([v, l]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const sel = (k, opts) => `<select data-change="setting" data-k="${k}">${opts.map(([v, l]) => `<option value="${v}" ${(s[k] ?? { art: 'pantera', lang: 'es', timezone: '' }[k]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const inp = (k, type, extra = '') => `<input type="${type}" data-change="setting" data-k="${k}" value="${esc(s[k])}" ${extra}>`;
     const row = (l, c) => `<div class="row"><div class="grow">${l}</div>${c}</div>`;
     return `<div class="grid">
       ${card('Apariencia', row('Tema', sel('theme', [['dark', 'Oscuro'], ['light', 'Claro']])) + row('Fondo', sel('pattern', [['hex', 'Hexagonal'], ['dots', 'Punteado'], ['grid', 'Cuadriculado'], ['plain', 'Liso']])) + row('Intensidad del patrón', inp('intensity', 'range', 'min="0" max="100"')) + row('Tamaño del patrón', inp('psize', 'range', 'min="28" max="110"')) + row('Tipografía', sel('font', [['ejecutiva', 'Ejecutiva'], ['clasica', 'Clásica'], ['tech', 'Tech']])))}
+      ${card('Ilustración, idioma y hora', row('Ilustración', sel('art', [['pantera', 'Pantera'], ['circuito', 'Circuito'], ['orbita', 'Órbita'], ['propia', 'Imagen propia'], ['ninguna', 'Ninguna']])) + row('Imagen propia', '<input type="file" accept="image/*" data-change="art-image" aria-label="Imagen propia">') + row('Idioma', sel('lang', [['es', 'Español'], ['en', 'English']])) + row('Zona horaria', sel('timezone', [['', 'La del dispositivo'], ...(Intl.supportedValuesOf?.('timeZone') || ['America/Santo_Domingo', 'America/New_York', 'Europe/Madrid']).map(z => [z, z])])) + '<p class="muted">El inglés traduce menús, títulos y botones; algunos textos explicativos siguen en español.</p>')}
       ${card('Identidad y módulos', row('Tu nombre', inp('name', 'text')) + row('Proyecto', inp('project', 'text')) + row('Frase', inp('motto', 'text')) + MODULES.filter(m => m.optional).map(m => row('Mostrar ' + m.label, `<input type="checkbox" data-change="module" data-k="${m.id}" ${s.hidden.includes(m.id) ? '' : 'checked'}>`)).join(''))}
       ${card('Respaldo', `<div class="wrap">${btn('export', 'Descargar respaldo', '', 'primary')}<label>Restaurar: <input type="file" accept=".json,application/json" data-change="import"></label></div>
         <p class="muted">Restaurar combina el archivo con lo que ya tienes; gana el cambio más reciente.</p>${btn('wipe', 'Borrar los datos de este dispositivo', '', 'danger')}`)}
@@ -323,7 +324,7 @@ function render() {
 
 function tick() {
   const c = $('#clock');
-  if (c) c.textContent = new Date().toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+  if (c) c.textContent = ahora().toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
 }
 
 function toast(msg) {
@@ -425,7 +426,7 @@ function importICS(text) {
     if (key === 'DTSTART') {
       const m = val.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d\d(Z)?)?/);
       if (!m) continue;
-      if (m[6]) { const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])); cur.date = iso(d); cur.time = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+      if (m[6]) { const d = toZone(new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]))); cur.date = iso(d); cur.time = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
       else { cur.date = `${m[1]}-${m[2]}-${m[3]}`; cur.time = m[4] ? `${m[4]}:${m[5]}` : ''; }
     }
     if (key === 'RRULE') {
@@ -511,7 +512,15 @@ const CHANGES = {
   game: el => { const g = byId('games', el.dataset.id); setCheck(gameKey(g), el.checked ? 1 : 0); },
   weight: el => setCheck('w|' + el.dataset.name, el.value.trim()),
   note: el => upsert('notes', { id: el.dataset.id, text: el.value }),
-  setting: el => setSettings({ [el.dataset.k]: el.type === 'range' ? +el.value : el.value }),
+  setting: el => {
+    setSettings({ [el.dataset.k]: el.type === 'range' ? +el.value : el.value });
+    if (el.dataset.k === 'lang') location.reload();
+  },
+  'art-image': async el => {
+    const f = el.files[0]; if (!f) return;
+    try { setSettings({ artImage: await shrinkImage(f), art: 'propia' }); toast('Ilustración actualizada'); }
+    catch (e) { toast('No pude leer esa imagen'); }
+  },
   module: el => setSettings({ hidden: el.checked ? S.settings.hidden.filter(x => x !== el.dataset.k) : [...S.settings.hidden, el.dataset.k] }),
   'ics-import': async el => {
     const f = el.files[0]; if (!f) return;
@@ -575,9 +584,9 @@ listeners.push(() => { render(); Drive.queue(); });
 let lastMinute = '';
 function reminders() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const now = Date.now();
+  const now = ahora().getTime();
   for (let i = 0; i <= 1; i++) {
-    const day = iso(addDays(new Date(), i));
+    const day = iso(addDays(ahora(), i));
     alive('events').filter(e => e.remind !== undefined && e.remind !== '' && occursOn(e, day)).forEach(e => {
       const at = new Date(`${day}T${e.time || '09:00'}`).getTime() - e.remind * 60000;
       const key = `onyx.rem.${e.id}.${day}`;
@@ -591,13 +600,14 @@ function reminders() {
 }
 setInterval(() => {
   tick();
-  const minute = new Date().toTimeString().slice(0, 5);
+  const minute = ahora().toTimeString().slice(0, 5);
   if (minute === lastMinute) return;
   lastMinute = minute;
   reminders();
   if (!typing()) render(); // cambia saludo, día y reinicio de diarias
 }, 1000);
 
+startLanguage();
 route();
 Drive.status(Drive.clientId() ? '○ Drive sin conectar' : '');
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -21,7 +21,7 @@ function habitStreak(h) {
 function habitRate(h, days = 30) {
   let due = 0, done = 0;
   for (let i = 0; i < days; i++) {
-    const s = iso(addDays(new Date(), -i));
+    const s = iso(addDays(ahora(), -i));
     if (!habitDue(h, s)) continue;
     due++; if (check(habitKey(h, s))) done++;
   }
@@ -40,7 +40,7 @@ function habitRow(h) {
 function habitsView() {
   const all = alive('habits');
   if (!all.length) return card('Hábitos', empty('Crea tu primer hábito: agua, lectura, dormir temprano…'), btn('new-habit', '+ Hábito', '', 'primary'));
-  const week = [...Array(7)].map((_, i) => iso(addDays(monday(new Date()), i)));
+  const week = [...Array(7)].map((_, i) => iso(addDays(monday(ahora()), i)));
   const month = parse(ui.habitMonth + '-01');
   const dates = [...Array(new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate())].map((_, i) => `${ui.habitMonth}-${pad(i + 1)}`);
   const cell = (h, d, label) => {
@@ -48,7 +48,7 @@ function habitsView() {
     return `<button class="hcell ${on ? 'on' : ''}" data-act="habit-day" data-id="${h.id}" data-date="${d}" ${off ? 'disabled' : ''} aria-pressed="${!!on}" aria-label="${esc(h.name)} ${d}" title="${nice(d)}">${label}</button>`;
   };
   const last7 = [...Array(7)].map((_, i) => {
-    const s = iso(addDays(new Date(), i - 6)), due = all.filter(h => habitDue(h, s));
+    const s = iso(addDays(ahora(), i - 6)), due = all.filter(h => habitDue(h, s));
     return { s, pct: due.length ? Math.round(due.filter(h => check(habitKey(h, s))).length * 100 / due.length) : 0 };
   });
   return `<div class="grid">
@@ -483,7 +483,7 @@ Object.assign(MODULE_ACTIONS, {
   'list-report': d => {
     const c = byId('checklists', d.id);
     const lines = listItems(c).map(i => `[${check(itemKey(c, i)) ? 'x' : ' '}] ${i}`);
-    download(`reporte-${today()}.txt`, `${c.title}\r\nFecha: ${fmt(new Date(), { dateStyle: 'long' })}\r\n\r\n${lines.join('\r\n')}\r\n`, 'text/plain;charset=utf-8');
+    download(`reporte-${today()}.txt`, `${c.title}\r\nFecha: ${fmt(ahora(), { dateStyle: 'long' })}\r\n\r\n${lines.join('\r\n')}\r\n`, 'text/plain;charset=utf-8');
   },
   'edit-checklists': d => editor('checklists', 'Checklist', [['title', 'Nombre'], ['text', 'Un punto por línea', 'textarea']], {}, d.id)
 });
@@ -540,7 +540,7 @@ function mailView() {
     ${btn('mail-connect', Mail.busy ? 'Cargando…' : 'Conectar Gmail', Mail.busy ? 'disabled' : '', 'primary')}`);
   if (!mailConnected()) return intro;
   const rows = Mail.list.map((m, i) => `<div class="row"><div class="grow"><div class="title">${esc(m.subject)}</div>
-      <div class="muted">${esc(m.from)} · ${fmt(new Date(m.time), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</div><div class="muted clip">${esc(m.snippet)}</div>
+      <div class="muted">${esc(m.from)} · ${fmt(toZone(new Date(m.time)), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}</div><div class="muted clip">${esc(m.snippet)}</div>
       <div class="wrap">${btn('mail-task', 'Recordármelo', `data-i="${i}"`)}<a href="https://mail.google.com/mail/?authuser=${encodeURIComponent(Mail.account)}#all/${encodeURIComponent(m.thread)}" target="_blank" rel="noopener noreferrer">Abrir en Gmail</a></div></div></div>`).join('');
   return card(esc(Mail.account || 'Correo'), `<div class="wrap">${MAIL_FILTERS.map(([q, l]) => btn('mail-filter', l, `data-q="${q}"`, Mail.filter === q ? 'on' : '')).join('')}</div>
       ${Mail.busy ? empty('Cargando…') : rows || empty('No hay correos en esta vista.')}`,

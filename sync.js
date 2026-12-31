@@ -59,7 +59,7 @@ const Drive = (() => {
         form.append('file', new Blob([body], { type: 'application/json' }));
         await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', body: form });
       }
-      status('● Sincronizado ' + new Date().toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit', hour12: true }));
+      status('● Sincronizado ' + ahora().toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: true }));
       window.dispatchEvent(new Event('onyx-synced'));
     } catch (e) { status('⚠ ' + e.message); throw e; }
     finally { busy = false; if (again) { again = false; queue(); } }
