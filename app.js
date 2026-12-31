@@ -8,6 +8,8 @@ const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const today = () => iso(new Date());
 const fmt = (d, o) => new Intl.DateTimeFormat('es-DO', o).format(d);
+// Las horas se guardan como HH:mm y se muestran en formato de 12 horas.
+const hora = t => t ? fmt(new Date(2000, 0, 1, ...t.split(':').map(Number)), { hour: 'numeric', minute: '2-digit', hour12: true }) : '';
 const nice = s => fmt(parse(s), { weekday: 'short', day: 'numeric', month: 'short' });
 const monday = d => addDays(d, -((d.getDay() + 6) % 7));
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -79,7 +81,7 @@ function taskRow(t) {
     <input type="checkbox" data-change="task-done" data-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="Completar ${esc(t.title)}">
     <div class="grow"><div class="title">${esc(t.title)}</div>
       <div class="muted">${c ? `<span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} · ` : ''}<span style="color:${p[1]}">${p[0]}</span>
-      ${t.date ? ` · <span style="${late ? 'color:var(--bad)' : ''}">${nice(t.date)} ${esc(t.time || '')}${late ? ' (vencida)' : ''}</span>` : ''}${t.repeat ? ' · ↻' : ''}</div></div>
+      ${t.date ? ` · <span style="${late ? 'color:var(--bad)' : ''}">${nice(t.date)} ${esc(hora(t.time))}${late ? ' (vencida)' : ''}</span>` : ''}${t.repeat ? ' · ↻' : ''}</div></div>
     ${btn('edit-task', '✎', `data-id="${t.id}" aria-label="Editar"`)}</div>`;
 }
 function gameRow(g) {
@@ -87,7 +89,7 @@ function gameRow(g) {
   return `<div class="row ${done ? 'done' : ''}">
     <input type="checkbox" data-change="game" data-id="${g.id}" ${done ? 'checked' : ''} aria-label="${esc(g.name)}">
     <div class="grow"><div class="title"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.name)}</div>
-    <div class="muted">${esc(g.slot)} · reinicia ${esc(g.reset)} · 🔥 ${streak(g)}</div></div>
+    <div class="muted">${esc(g.slot)} · reinicia ${esc(hora(g.reset))} · 🔥 ${streak(g)}</div></div>
     ${btn('edit-game', '✎', `data-id="${g.id}" aria-label="Editar"`)}</div>`;
 }
 
@@ -116,7 +118,7 @@ function upcoming(days = 14) {
 function notifications() {
   const out = [], now = new Date(), t = today();
   alive('tasks').filter(x => !x.done && x.date && x.date < t).forEach(x => out.push(`⚠ Vencida: ${x.title}`));
-  itemsOn(t).filter(x => !x.done).forEach(x => out.push(`📌 Hoy ${x.time || ''}: ${x.title}`));
+  itemsOn(t).filter(x => !x.done).forEach(x => out.push(`📌 Hoy ${hora(x.time)}: ${x.title}`));
   dailyGames().forEach(g => {
     if (check(gameKey(g))) return;
     if ((g.slot === 'Mañana' && now.getHours() >= 6) || (g.slot === 'Noche' && now.getHours() >= 20)) out.push(`🎮 Diarias pendientes: ${g.name}`);
@@ -146,11 +148,11 @@ const VIEWS = {
       const n = Math.round((parse(c.date) - parse(t)) / 86400000);
       return `<div class="row"><div class="grow">${esc(c.title)}<div class="muted">${nice(c.date)}</div></div><b>${n > 0 ? n + ' días' : n === 0 ? '¡Hoy!' : 'hace ' + -n + ' días'}</b>${btn('edit-countdown', '✎', `data-id="${c.id}" aria-label="Editar"`)}</div>`;
     }).join('');
-    const next = upcoming().slice(0, 6).map(x => `<div class="row"><span class="dot" style="background:${esc(x.color || '#8b5cf6')}"></span><div class="grow">${esc(x.title)}<div class="muted">${nice(x.on)} ${esc(x.time || '')}</div></div></div>`).join('');
+    const next = upcoming().slice(0, 6).map(x => `<div class="row"><span class="dot" style="background:${esc(x.color || '#8b5cf6')}"></span><div class="grow">${esc(x.title)}<div class="muted">${nice(x.on)} ${esc(hora(x.time))}</div></div></div>`).join('');
     return `<section class="card hero"><div><h1>${greet}${S.settings.name ? ', ' + esc(S.settings.name) : ''}</h1><div class="muted">${fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <p>${dueToday.length} tareas para hoy · ${games.length - gDone} diarias por hacer · ${gym ? esc(gym.name) : 'descanso de gym'}</p></div>
         <div class="clock" id="clock"></div></section>
-      <div class="stats">${stat('Pendientes', pending.length)}${stat('Completadas hoy', doneToday)}${stat('Diarias', `${gDone}/${games.length}`, games.length ? gDone * 100 / games.length : 0)}${stat('Gym de hoy', gym ? gp.pct + '%' : 'Descanso', gym ? gp.pct : undefined)}</div>
+      <div class="stats">${stat('Pendientes', pending.length + (games.length - gDone) + (gym && gp.pct < 100 ? 1 : 0))}${stat('Completadas hoy', doneToday)}${stat('Diarias', `${gDone}/${games.length}`, games.length ? gDone * 100 / games.length : 0)}${stat('Gym de hoy', gym ? gp.pct + '%' : 'Descanso', gym ? gp.pct : undefined)}</div>
       <div class="grid">
         ${card('Diarias', games.map(gameRow).join('') || empty('Sin juegos.'))}
         ${card('Para hoy', dueToday.map(taskRow).join('') || empty('Nada pendiente para hoy.'), btn('new-task', '+ Tarea', '', 'primary'))}
@@ -223,7 +225,7 @@ const VIEWS = {
 
   calendario() {
     const d = parse(ui.calDate), v = ui.calView;
-    const list = s => itemsOn(s).map(x => `<div class="row"><span class="dot" style="background:${esc(x.color || '#8b5cf6')}"></span><div class="grow ${x.done ? 'muted' : ''}">${esc(x.title)}<div class="muted">${esc(x.time || 'Todo el día')}${x.repeat ? ' · ↻' : ''}</div></div>${btn(x.kind === 'events' ? 'edit-event' : 'edit-task', '✎', `data-id="${x.id}" aria-label="Editar"`)}</div>`).join('') || empty('Libre.');
+    const list = s => itemsOn(s).map(x => `<div class="row"><span class="dot" style="background:${esc(x.color || '#8b5cf6')}"></span><div class="grow ${x.done ? 'muted' : ''}">${esc(x.title)}<div class="muted">${esc(hora(x.time) || 'Todo el día')}${x.repeat ? ' · ↻' : ''}</div></div>${btn(x.kind === 'events' ? 'edit-event' : 'edit-task', '✎', `data-id="${x.id}" aria-label="Editar"`)}</div>`).join('') || empty('Libre.');
     let body, title;
     if (v === 'mes') { title = fmt(d, { month: 'long', year: 'numeric' }); body = miniCal(ui.calDate, true); }
     else if (v === 'semana') {
@@ -299,7 +301,7 @@ function render() {
 
 function tick() {
   const c = $('#clock');
-  if (c) c.textContent = new Date().toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  if (c) c.textContent = new Date().toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
 }
 
 function toast(msg) {
@@ -550,7 +552,7 @@ function reminders() {
       const key = `onyx.rem.${e.id}.${day}`;
       if (now >= at && now - at < 600000 && !localStorage.getItem(key)) {
         localStorage.setItem(key, '1');
-        const opts = { body: `${nice(day)} ${e.time || ''}`, icon: 'icon-192.png' };
+        const opts = { body: `${nice(day)} ${hora(e.time)}`, icon: 'icon-192.png' };
         navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(e.title, opts) : new Notification(e.title, opts)).catch(() => {});
       }
     });
