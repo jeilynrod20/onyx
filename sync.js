@@ -69,5 +69,5 @@ const Drive = (() => {
 
   if (clientId()) loadGis().catch(() => {});
 
-  return { connect, sync, queue, connected, clientId, setClientId: v => localStorage.setItem(CID, v.trim()), status };
+  return { loadGis, connect, sync, queue, connected, clientId, setClientId: v => localStorage.setItem(CID, v.trim()), status };
 })();

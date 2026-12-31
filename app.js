@@ -143,6 +143,7 @@ const VIEWS = {
   personal: personalView,
   ia: assistantView,
   tec: techView,
+  correo: mailView,
   inicio() {
     const h = new Date().getHours(), t = today();
     const greet = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -267,7 +268,6 @@ const VIEWS = {
       ${card('Google Drive', `<p class="muted">Pega el Client ID de tu proyecto de Google Cloud (ver LEEME.md). Usa tu Drive personal, no el de la empresa.</p>
         <div class="wrap"><input id="cid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(Drive.clientId())}" aria-label="Client ID">${btn('save-cid', 'Guardar')}${btn('drive', 'Conectar y sincronizar', '', 'primary')}</div>`)}
       ${card('Avisos', `<p class="muted">Recordatorios del navegador; solo suenan con la app abierta.</p>${btn('ask-notify', 'Activar avisos')}`)}
-      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Correo</p>')}
     </div>`;
   }
 };
@@ -284,6 +284,7 @@ const MODULES = [
   { id: 'personal', label: 'Mi espacio', icon: '💜', group: 'Personal', optional: true },
   { id: 'ia', label: 'Asistente IA', icon: '✨', group: 'Herramientas', optional: true },
   { id: 'tec', label: 'Tecnología', icon: '🛠', group: 'Herramientas', optional: true },
+  { id: 'correo', label: 'Correo', icon: '📨', group: 'Herramientas', optional: true },
   { id: 'ajustes', label: 'Ajustes', icon: '⚙', group: 'Sistema' }
 ];
 const FONTS = {
