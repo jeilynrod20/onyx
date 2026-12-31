@@ -301,3 +301,110 @@ Object.assign(MODULE_ACTIONS, {
   'memory-filter': d => { ui.memoryFilter = d.f; render(); },
   'edit-dates': d => editor('dates', 'Fecha especial', [['name', 'Nombre'], ['type', 'Tipo', 'select', DATE_TYPES], ['date', 'Fecha original', 'date', required]], { type: 'cumple', date: today() }, d.id)
 });
+/* ================= Asistente de IA ================= */
+// La clave vive solo en este dispositivo: nunca entra en el estado, los respaldos ni Drive.
+const AI_KEY = 'onyx.geminiKey', AI_MODEL = 'onyx.geminiModel';
+const aiModel = () => localStorage.getItem(AI_MODEL) || 'gemini-flash-latest';
+const AI_SITES = [['Claude', 'https://claude.ai/new'], ['Gemini', 'https://gemini.google.com/app'], ['ChatGPT', 'https://chatgpt.com/']];
+const AI_QUICK = [
+  ['✉️ Redactar correo', 'Redacta un correo claro y cordial sobre lo siguiente:\n'],
+  ['💼 Consulta profesional', 'Ayúdame con esta consulta, paso a paso:\n'],
+  ['📚 Estudiar', 'Explícame este tema de forma sencilla y luego hazme 5 preguntas para practicar:\n'],
+  ['🌐 Traducir', 'Traduce al inglés, manteniendo el tono:\n'],
+  ['📄 Analizar texto', 'Resume este texto y señala los puntos y riesgos principales:\n'],
+  ['❓ Resolver dudas', 'Tengo esta duda:\n'],
+  ['🧮 Fórmulas', 'Dame la fórmula o el cálculo y explícalo:\n']
+];
+function dayPrompt() {
+  const t = today(), gym = gymFor(t);
+  const lines = [
+    ...itemsOn(t).filter(x => !x.done).map(x => `- ${x.time ? hora(x.time) + ' ' : ''}${x.title}`),
+    ...dailyGames().filter(g => !check(gameKey(g))).map(g => `- Diarias de ${g.name} (${g.slot})`),
+    ...habitsToday().filter(h => !check(habitKey(h, t))).map(h => `- Hábito: ${h.name}`),
+    ...(gym && gymProgress(gym, t).pct < 100 ? [`- Gym: ${gym.name}`] : [])
+  ];
+  return `Organiza mi día. Estos son mis pendientes de hoy (dime qué hacer primero y a qué hora):\n${lines.join('\n') || '- Nada registrado'}`;
+}
+
+async function askGemini(history, key) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({ contents: history.map(m => ({ role: m.role, parts: [{ text: m.text }] })) })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const why = r.status === 429 ? 'Llegaste al límite gratuito; espera un poco.' : r.status === 404 ? 'Ese modelo no existe; cambia su nombre abajo.' : data.error?.message || 'Error ' + r.status;
+    throw new Error(why);
+  }
+  const text = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('');
+  if (!text) throw new Error('No llegó ninguna respuesta (puede haber sido filtrada).');
+  return text;
+}
+
+function assistantView() {
+  const hasKey = !!localStorage.getItem(AI_KEY);
+  const chat = ui.chat.map((m, i) => `<div class="msg ${m.role}"><b>${m.role === 'user' ? 'Tú' : 'Gemini'}</b><div class="memo">${esc(m.text)}</div>${m.role === 'model' ? btn('ai-fav', '☆ Guardar', `data-i="${i}"`) : ''}</div>`).join('');
+  const saved = (kind, label, actions) => alive(kind).map(x => `<div class="row"><div class="grow">${esc(x.title)}<div class="muted clip">${esc(x.text)}</div></div>${actions}${btn('edit-' + kind, '✎', `data-id="${x.id}" aria-label="Editar"`)}</div>`.replace(/__ID__/g, x.id)).join('') || empty(label);
+  return `${card('Asistente', `<div class="wrap">${AI_QUICK.map(([l], i) => btn('ai-quick', l, `data-i="${i}"`)).join('')}${btn('ai-day', '🗓 Organizar mi día')}</div>
+      <p><textarea id="ai-input" rows="6" placeholder="Escribe tu consulta…" aria-label="Consulta">${esc(ui.prompt)}</textarea></p>
+      <div class="wrap">${btn('ai-send', ui.aiBusy ? 'Pensando…' : 'Preguntar aquí', ui.aiBusy ? 'disabled' : '', 'primary')}${AI_SITES.map(([n], i) => btn('ai-open', 'Copiar y abrir ' + n, `data-i="${i}"`)).join('')}${btn('ai-save-prompt', 'Guardar prompt')}</div>
+      <p class="muted">No pegues datos de la empresa ni contraseñas. En el plan gratuito, Google puede usar lo que envíes para mejorar sus productos.</p>`)}
+    ${ui.chat.length ? card('Conversación (no se guarda al cerrar)', chat, btn('ai-clear', 'Borrar')) : ''}
+    <div class="grid">
+      ${card('Mis prompts', saved('prompts', 'Guarda aquí las consultas que repites.', btn('ai-use', 'Usar', 'data-id="__ID__"')), btn('edit-prompts', '+ Prompt'))}
+      ${card('Respuestas favoritas', saved('favorites', 'Las respuestas que marques con ☆ aparecen aquí.', btn('ai-show', 'Ver', 'data-id="__ID__"')))}
+    </div><br>
+    ${card('Chat integrado con Gemini', `<p class="muted">${hasKey ? 'Clave guardada en este dispositivo.' : 'Crea una clave gratuita en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> y pégala aquí. No actives la facturación para mantenerlo gratis.'}</p>
+      <div class="wrap"><input id="ai-key" type="password" autocomplete="off" placeholder="Clave de API" aria-label="Clave de API">${btn('ai-key', 'Guardar clave')}${hasKey ? btn('ai-forget', 'Quitar clave', '', 'danger') : ''}</div>
+      <p class="wrap"><label class="muted">Modelo <input id="ai-model" value="${esc(aiModel())}"></label>${btn('ai-model', 'Cambiar')}</p>`)}`;
+}
+
+function setPrompt(text) { ui.prompt = text; render(); const el = $('#ai-input'); el.focus(); el.setSelectionRange(text.length, text.length); }
+const textEditor = (kind, title, id, defaults = {}) => editor(kind, title, [['title', 'Título'], ['text', 'Texto', 'textarea']], defaults, id);
+
+Object.assign(MODULE_ACTIONS, {
+  'ai-quick': d => setPrompt(AI_QUICK[d.i][1]),
+  'ai-day': () => setPrompt(dayPrompt()),
+  'ai-use': d => setPrompt(byId('prompts', d.id).text),
+  'ai-open': d => {
+    const text = ui.prompt.trim();
+    // La consulta va por el portapapeles, no por la dirección, para que no quede en el historial.
+    if (text) navigator.clipboard?.writeText(text).then(() => toast('Consulta copiada: pégala con Ctrl+V o manteniendo pulsado'), () => toast('No pude copiar; copia el texto a mano'));
+    window.open(AI_SITES[d.i][1], '_blank', 'noopener');
+  },
+  'ai-send': async () => {
+    const text = ui.prompt.trim(), key = localStorage.getItem(AI_KEY);
+    if (!text) return toast('Escribe tu consulta');
+    if (!key) return toast('Primero guarda tu clave de Gemini (abajo)');
+    if (ui.aiBusy) return;
+    const chat = ui.chat, turn = { role: 'user', text };
+    chat.push(turn); ui.prompt = ''; ui.aiBusy = true; document.activeElement?.blur(); render();
+    try { chat.push({ role: 'model', text: await askGemini(chat, key) }); }
+    catch (e) {
+      chat.splice(chat.indexOf(turn), 1); ui.prompt = text; // se recupera la consulta para reintentar
+      toast(e.message === 'Failed to fetch' ? 'Sin conexión' : e.message);
+    }
+    ui.aiBusy = false; render();
+  },
+  'ai-clear': () => { ui.chat = []; render(); },
+  'ai-fav': d => {
+    const answer = ui.chat[d.i], question = ui.chat[d.i - 1];
+    upsert('favorites', { title: (question?.text || 'Respuesta').slice(0, 60), text: answer.text }); toast('Guardada en favoritas');
+  },
+  'ai-show': d => {
+    const x = byId('favorites', d.id), m = $('#modal');
+    m.innerHTML = `<h2>${esc(x.title)}</h2><div class="memo">${esc(x.text)}</div><form method="dialog"><button>Cerrar</button></form>`;
+    m.showModal();
+  },
+  'ai-save-prompt': () => ui.prompt.trim() ? textEditor('prompts', 'Guardar prompt', undefined, { text: ui.prompt }) : toast('Escribe primero el texto'),
+  'edit-prompts': d => textEditor('prompts', 'Prompt', d.id),
+  'edit-favorites': d => textEditor('favorites', 'Respuesta favorita', d.id),
+  'ai-key': () => {
+    const v = $('#ai-key').value.trim();
+    if (!v) return toast('Pega la clave primero');
+    localStorage.setItem(AI_KEY, v); $('#ai-key').value = ''; document.activeElement?.blur(); render(); toast('Clave guardada en este dispositivo');
+  },
+  'ai-forget': () => { localStorage.removeItem(AI_KEY); render(); toast('Clave eliminada'); },
+  'ai-model': () => { localStorage.setItem(AI_MODEL, $('#ai-model').value.trim()); toast('Modelo guardado'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'ai-input') ui.prompt = e.target.value; });

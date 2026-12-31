@@ -128,3 +128,10 @@ th{text-align:left;font-weight:400;color:var(--muted)}
 .board span{display:block;padding:6px}
 
 .memo{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+
+#ai-input{width:100%;resize:vertical}
+.msg{padding:10px;border-radius:10px;margin-bottom:8px;background:var(--surface2)}
+.msg.user{border-left:3px solid var(--violet)}
+.msg.model{border-left:3px solid var(--cyan)}
+.msg .memo{max-height:none;margin:4px 0}
+.clip{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

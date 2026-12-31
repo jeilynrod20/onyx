@@ -16,7 +16,7 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const PRIORITY = { alta: ['Alta', 'var(--bad)'], media: ['Media', 'var(--warn)'], baja: ['Baja', 'var(--ok)'] };
 const REPEAT = [['', 'No se repite'], ['daily', 'Cada día'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']];
 
-const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas', memoryFilter: 'todos' };
+const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas', memoryFilter: 'todos', prompt: '', chat: [], aiBusy: false };
 
 /* ---------- recurrencia ---------- */
 function monthsLater(d, n) {
@@ -141,6 +141,7 @@ const VIEWS = {
   finanzas: financeView,
   metas: goalsView,
   personal: personalView,
+  ia: assistantView,
   inicio() {
     const h = new Date().getHours(), t = today();
     const greet = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -265,7 +266,7 @@ const VIEWS = {
       ${card('Google Drive', `<p class="muted">Pega el Client ID de tu proyecto de Google Cloud (ver LEEME.md). Usa tu Drive personal, no el de la empresa.</p>
         <div class="wrap"><input id="cid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(Drive.clientId())}" aria-label="Client ID">${btn('save-cid', 'Guardar')}${btn('drive', 'Conectar y sincronizar', '', 'primary')}</div>`)}
       ${card('Avisos', `<p class="muted">Recordatorios del navegador; solo suenan con la app abierta.</p>${btn('ask-notify', 'Activar avisos')}`)}
-      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">IA con Gemini · Herramientas de tecnología · Correo</p>')}
+      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Herramientas de tecnología · Correo</p>')}
     </div>`;
   }
 };
@@ -280,6 +281,7 @@ const MODULES = [
   { id: 'finanzas', label: 'Finanzas', icon: '💰', group: 'Personal', optional: true },
   { id: 'metas', label: 'Metas', icon: '🎯', group: 'Personal', optional: true },
   { id: 'personal', label: 'Mi espacio', icon: '💜', group: 'Personal', optional: true },
+  { id: 'ia', label: 'Asistente IA', icon: '✨', group: 'Herramientas', optional: true },
   { id: 'ajustes', label: 'Ajustes', icon: '⚙', group: 'Sistema' }
 ];
 const FONTS = {
@@ -482,7 +484,7 @@ const ACTIONS = {
   export: () => download(`onyx-respaldo-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'),
   wipe: () => {
     if (!confirm('Se borrarán los datos guardados en ESTE dispositivo. Descarga un respaldo antes. No se borra la copia de Drive. ¿Continuar?')) return;
-    localStorage.removeItem(KEY); S = seedState(); render();
+    localStorage.removeItem(KEY); localStorage.removeItem(AI_KEY); ui.chat = []; S = seedState(); render();
   },
   'save-cid': () => { Drive.setClientId($('#cid').value); toast('Client ID guardado en este dispositivo'); },
   drive: () => Drive.connect().then(() => { render(); toast('Sincronizado con Drive'); }).catch(e => toast(e.message)),

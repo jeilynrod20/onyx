@@ -1,5 +1,5 @@
 // Red primero (para recibir actualizaciones) y caché si no hay conexión. Los datos no pasan por aquí.
-const CACHE = 'onyx-6';
+const CACHE = 'onyx-7';
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'data.js', 'store.js', 'sync.js', 'modules.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
