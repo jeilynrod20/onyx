@@ -180,7 +180,19 @@ const GOAL_TYPES = [['meta', 'Meta personal'], ['viaje', 'Viaje'], ['compra', 'W
 const GOAL_TERMS = [['corto', 'Corto plazo'], ['medio', 'Mediano plazo'], ['largo', 'Largo plazo']];
 const IMG_LIMIT = 3 * 1024 * 1024; // las imágenes comparten el espacio del navegador con tus registros
 const safeImg = s => /^data:image\/(jpeg|png|webp);base64,/.test(s || '') ? s : '';
-const imageBytes = () => alive('goals').reduce((n, g) => n + (g.img?.length || 0), 0);
+const imageBytes = () => [...alive('goals'), ...alive('memories')].reduce((n, g) => n + (g.img?.length || 0), 0);
+// Devuelve la imagen que debe quedar guardada: la nueva, la anterior o ninguna.
+async function pickImage(file, keep, old = '') {
+  const current = keep === 'no' ? '' : old;
+  if (!file?.size) return current;
+  try {
+    const small = await shrinkImage(file);
+    if (imageBytes() - old.length + small.length <= IMG_LIMIT) return small;
+    toast('No cabe otra imagen: quita alguna primero');
+  } catch (e) { toast('No pude leer esa imagen'); }
+  return current;
+}
+const imageFields = item => [['file', item.img ? 'Cambiar foto' : 'Foto o imagen', 'file'], ...(item.img ? [['keep', 'Imagen actual', 'select', [['si', 'Conservar'], ['no', 'Quitar']]]] : [])];
 
 // Si la meta está ligada a un ahorro, el avance sale de los abonos.
 function goalProgress(g) {
@@ -224,17 +236,10 @@ function editGoal(id) {
   const savings = [['', 'No, lo marco a mano'], ...alive('savings').map(s => [s.id, s.name])];
   const fields = [['title', 'Título'], ['type', 'Tipo', 'select', GOAL_TYPES], ['term', 'Plazo', 'select', GOAL_TERMS], ['date', 'Fecha objetivo', 'date'],
     ['progress', 'Avance (%)', 'number'], ['saving', 'Avance según una meta de ahorro', 'select', savings], ['price', 'Precio o presupuesto (RD$)', 'number'],
-    ['notes', 'Notas', 'textarea'], ['file', item.img ? 'Cambiar imagen' : 'Imagen', 'file'], ...(item.img ? [['keep', 'Imagen actual', 'select', [['si', 'Conservar'], ['no', 'Quitar']]]] : [])];
+    ['notes', 'Notas', 'textarea'], ...imageFields(item)];
   form('Meta', fields, { ...item, keep: 'si' }, async v => {
     const { file, keep, ...data } = v;
-    let img = keep === 'no' ? '' : item.img || '';
-    if (file?.size) {
-      try {
-        const small = await shrinkImage(file);
-        if (imageBytes() - (item.img?.length || 0) + small.length > IMG_LIMIT) toast('No cabe otra imagen: quita alguna primero');
-        else img = small;
-      } catch (e) { toast('No pude leer esa imagen'); }
-    }
+    const img = await pickImage(file, keep, item.img);
     upsert('goals', { ...item, ...data, progress: Math.min(100, amount(data.progress)), price: amount(data.price), img });
   }, id && (() => remove('goals', id)));
 }
@@ -242,4 +247,57 @@ Object.assign(MODULE_ACTIONS, {
   'edit-goals': d => editGoal(d.id),
   'goal-filter': d => { ui.goalFilter = d.f; render(); },
   'goal-done': d => { const g = byId('goals', d.id); upsert('goals', { id: g.id, done: !g.done }); }
+});
+/* ================= Espacio personal ================= */
+const MEMORY_TYPES = [['recuerdo', 'Recuerdo'], ['carta', 'Carta o mensaje'], ['diario', 'Diario']];
+const DATE_TYPES = [['cumple', '🎂 Cumpleaños'], ['aniversario', '💜 Aniversario'], ['importante', '⭐ Fecha importante']];
+const dateIcon = d => (DATE_TYPES.find(x => x[0] === d.type) || DATE_TYPES[2])[1].split(' ')[0];
+
+// Cada año en el mismo día; el 29 de febrero se celebra el 28 cuando el año no es bisiesto.
+function yearlyOn(date, year) {
+  const [, m, d] = date.split('-').map(Number);
+  return iso(new Date(year, m - 1, Math.min(d, new Date(year, m, 0).getDate())));
+}
+const fallsOn = (x, day) => day >= x.date && yearlyOn(x.date, +day.slice(0, 4)) === day;
+function nextYearly(x) {
+  const t = today(), year = +t.slice(0, 4), first = x.date > t ? x.date : yearlyOn(x.date, year);
+  return first >= t ? first : yearlyOn(x.date, year + 1);
+}
+const daysTo = s => Math.round((parse(s) - parse(today())) / 86400000);
+
+function memoryCard(m) {
+  const img = safeImg(m.img), type = (MEMORY_TYPES.find(x => x[0] === m.type) || MEMORY_TYPES[0])[1];
+  return `<article class="card goal">${img ? `<img src="${esc(img)}" alt="${esc(m.title)}">` : ''}
+    <div class="head"><h3>${esc(m.title)}</h3>${btn('edit-memories', '✎', `data-id="${m.id}" aria-label="Editar"`)}</div>
+    <p class="muted">${type} · ${fmt(parse(m.date), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+    <p class="memo">${esc(m.text)}</p></article>`;
+}
+function personalView() {
+  const f = ui.memoryFilter;
+  const all = alive('memories').sort((a, b) => b.date.localeCompare(a.date));
+  const list = all.filter(m => f === 'todos' || m.type === f);
+  const dates = alive('dates').map(d => ({ ...d, next: nextYearly(d) })).sort((a, b) => a.next.localeCompare(b.next));
+  const rows = dates.map(d => {
+    const n = daysTo(d.next), years = +d.next.slice(0, 4) - +d.date.slice(0, 4);
+    return `<div class="row"><div class="grow">${dateIcon(d)} ${esc(d.name)}<div class="muted">${nice(d.next)}${years > 0 ? ` · cumple ${years} ${years === 1 ? 'año' : 'años'}` : ''}</div></div>
+      <b>${n === 0 ? '¡Hoy!' : n + (n === 1 ? ' día' : ' días')}</b>${btn('edit-dates', '✎', `data-id="${d.id}" aria-label="Editar"`)}</div>`;
+  }).join('');
+  const filters = [['todos', 'Todo'], ...MEMORY_TYPES];
+  return `${card('Cumpleaños y aniversarios', rows || empty('Guarda las fechas que no quieres olvidar.'), btn('edit-dates', '+ Fecha', '', 'primary'))}
+    ${card('Recuerdos, cartas y diario', `<div class="wrap">${filters.map(([k, l]) => btn('memory-filter', l, `data-f="${k}"`, f === k ? 'on' : '')).join('')}</div>`,
+      btn('edit-memories', '+ Entrada', '', 'primary'))}
+    <div class="grid">${list.map(memoryCard).join('') || empty('Aún no hay nada aquí.')}</div>
+    <p class="muted">Imágenes: ${(imageBytes() / 1048576).toFixed(1)} de ${IMG_LIMIT / 1048576} MB (junto con Metas). Tus textos no van cifrados: no guardes contraseñas.</p>`;
+}
+function editMemory(id) {
+  const item = id ? byId('memories', id) : { type: ui.memoryFilter === 'todos' ? 'recuerdo' : ui.memoryFilter, date: today() };
+  form('Entrada', [['title', 'Título'], ['type', 'Tipo', 'select', MEMORY_TYPES], ['date', 'Fecha', 'date', required], ['text', 'Escribe aquí', 'textarea'], ...imageFields(item)], { ...item, keep: 'si' }, async v => {
+    const { file, keep, ...data } = v;
+    upsert('memories', { ...item, ...data, img: await pickImage(file, keep, item.img) });
+  }, id && (() => remove('memories', id)));
+}
+Object.assign(MODULE_ACTIONS, {
+  'edit-memories': d => editMemory(d.id),
+  'memory-filter': d => { ui.memoryFilter = d.f; render(); },
+  'edit-dates': d => editor('dates', 'Fecha especial', [['name', 'Nombre'], ['type', 'Tipo', 'select', DATE_TYPES], ['date', 'Fecha original', 'date', required]], { type: 'cumple', date: today() }, d.id)
 });

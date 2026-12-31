@@ -126,3 +126,5 @@ th{text-align:left;font-weight:400;color:var(--muted)}
 .board button{display:block;width:100%;padding:0;margin-bottom:10px;overflow:hidden;break-inside:avoid}
 .board img{display:block;width:100%}
 .board span{display:block;padding:6px}
+
+.memo{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}

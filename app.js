@@ -16,7 +16,7 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const PRIORITY = { alta: ['Alta', 'var(--bad)'], media: ['Media', 'var(--warn)'], baja: ['Baja', 'var(--ok)'] };
 const REPEAT = [['', 'No se repite'], ['daily', 'Cada día'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']];
 
-const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas' };
+const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas', memoryFilter: 'todos' };
 
 /* ---------- recurrencia ---------- */
 function monthsLater(d, n) {
@@ -43,7 +43,8 @@ function itemsOn(day) {
   const tk = alive('tasks').filter(t => t.date === day).map(t => ({ ...t, kind: 'tasks', color: byId('categories', t.cat)?.color }));
   const pay = duePayments().filter(x => x.date === day).map(x => ({ ...x, kind: x.kind, color: '#fbbf24', title: `💳 ${x.title}` }));
   const gl = alive('goals').filter(g => g.date === day && !g.done).map(g => ({ id: g.id, date: g.date, kind: 'goals', color: '#22d3ee', title: `🎯 ${g.title}` }));
-  return [...ev, ...tk, ...pay, ...gl].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const sp = alive('dates').filter(d => fallsOn(d, day)).map(d => ({ id: d.id, kind: 'dates', color: '#f472b6', title: `${dateIcon(d)} ${d.name}` }));
+  return [...ev, ...tk, ...pay, ...gl, ...sp].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
 }
 
 /* ---------- diarias y gym ---------- */
@@ -139,6 +140,7 @@ const VIEWS = {
   habitos: habitsView,
   finanzas: financeView,
   metas: goalsView,
+  personal: personalView,
   inicio() {
     const h = new Date().getHours(), t = today();
     const greet = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -263,7 +265,7 @@ const VIEWS = {
       ${card('Google Drive', `<p class="muted">Pega el Client ID de tu proyecto de Google Cloud (ver LEEME.md). Usa tu Drive personal, no el de la empresa.</p>
         <div class="wrap"><input id="cid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(Drive.clientId())}" aria-label="Client ID">${btn('save-cid', 'Guardar')}${btn('drive', 'Conectar y sincronizar', '', 'primary')}</div>`)}
       ${card('Avisos', `<p class="muted">Recordatorios del navegador; solo suenan con la app abierta.</p>${btn('ask-notify', 'Activar avisos')}`)}
-      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Espacio personal · IA con Gemini · Herramientas de tecnología · Correo</p>')}
+      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">IA con Gemini · Herramientas de tecnología · Correo</p>')}
     </div>`;
   }
 };
@@ -277,6 +279,7 @@ const MODULES = [
   { id: 'habitos', label: 'Hábitos', icon: '🌱', group: 'Personal', optional: true },
   { id: 'finanzas', label: 'Finanzas', icon: '💰', group: 'Personal', optional: true },
   { id: 'metas', label: 'Metas', icon: '🎯', group: 'Personal', optional: true },
+  { id: 'personal', label: 'Mi espacio', icon: '💜', group: 'Personal', optional: true },
   { id: 'ajustes', label: 'Ajustes', icon: '⚙', group: 'Sistema' }
 ];
 const FONTS = {
@@ -541,6 +544,8 @@ $('#search').addEventListener('input', e => {
     ...alive('events').filter(x => hit(x.title)).map(x => ['calendario', 'Evento', x.title]),
     ...alive('notes').filter(x => hit(x.text)).map(x => ['inicio', 'Nota', x.text]),
     ...alive('games').filter(x => hit(x.name)).map(x => ['diarias', 'Juego', x.name]),
+    ...alive('dates').filter(x => hit(x.name)).map(x => ['personal', 'Fecha', x.name]),
+    ...alive('memories').filter(x => hit(x.title) || hit(x.text)).map(x => ['personal', 'Recuerdo', x.title]),
     ...alive('goals').filter(x => hit(x.title) || hit(x.notes)).map(x => ['metas', 'Meta', x.title]),
     ...alive('habits').filter(x => hit(x.name)).map(x => ['habitos', 'Hábito', x.name]),
     ...alive('tx').filter(x => hit(x.desc) || hit(x.cat)).map(x => ['finanzas', 'Movimiento', x.desc || x.cat]),
