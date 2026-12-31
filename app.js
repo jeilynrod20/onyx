@@ -16,7 +16,7 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const PRIORITY = { alta: ['Alta', 'var(--bad)'], media: ['Media', 'var(--warn)'], baja: ['Baja', 'var(--ok)'] };
 const REPEAT = [['', 'No se repite'], ['daily', 'Cada día'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']];
 
-const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7) };
+const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas' };
 
 /* ---------- recurrencia ---------- */
 function monthsLater(d, n) {
@@ -42,7 +42,8 @@ function itemsOn(day) {
   const ev = alive('events').filter(e => occursOn(e, day)).map(e => ({ ...e, kind: 'events' }));
   const tk = alive('tasks').filter(t => t.date === day).map(t => ({ ...t, kind: 'tasks', color: byId('categories', t.cat)?.color }));
   const pay = duePayments().filter(x => x.date === day).map(x => ({ ...x, kind: x.kind, color: '#fbbf24', title: `💳 ${x.title}` }));
-  return [...ev, ...tk, ...pay].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const gl = alive('goals').filter(g => g.date === day && !g.done).map(g => ({ id: g.id, date: g.date, kind: 'goals', color: '#22d3ee', title: `🎯 ${g.title}` }));
+  return [...ev, ...tk, ...pay, ...gl].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
 }
 
 /* ---------- diarias y gym ---------- */
@@ -137,6 +138,7 @@ const hidden = id => S.settings.hidden.includes(id);
 const VIEWS = {
   habitos: habitsView,
   finanzas: financeView,
+  metas: goalsView,
   inicio() {
     const h = new Date().getHours(), t = today();
     const greet = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -164,6 +166,7 @@ const VIEWS = {
         ${card('Diarias', games.map(gameRow).join('') || empty('Sin juegos.'))}
         ${hidden('habitos') ? '' : card('Hábitos de hoy', habitsToday().map(habitRow).join('') || empty('Sin hábitos para hoy.'), btn('new-habit', '+ Hábito'))}
         ${hidden('finanzas') ? '' : card('Próximos pagos', duePayments().slice(0, 4).map(payRow).join('') || empty('Sin vencimientos.'), btn('edit-bills', '+ Pago'))}
+        ${hidden('metas') ? '' : card('Mis metas', alive('goals').filter(g => !g.done).slice(0, 4).map(g => `<div class="row"><div class="grow">${esc(g.title)}${bar(goalProgress(g))}</div><b>${goalProgress(g)}%</b></div>`).join('') || empty('Sin metas activas.'), btn('edit-goals', '+ Meta'))}
         ${card('Para hoy', dueToday.map(taskRow).join('') || empty('Nada pendiente para hoy.'), btn('new-task', '+ Tarea', '', 'primary'))}
         ${card('Calendario', miniCal(t))}
         ${card('Próximos 14 días', next || empty('Sin eventos ni vencimientos.'), btn('new-event', '+ Evento'))}
@@ -260,7 +263,7 @@ const VIEWS = {
       ${card('Google Drive', `<p class="muted">Pega el Client ID de tu proyecto de Google Cloud (ver LEEME.md). Usa tu Drive personal, no el de la empresa.</p>
         <div class="wrap"><input id="cid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(Drive.clientId())}" aria-label="Client ID">${btn('save-cid', 'Guardar')}${btn('drive', 'Conectar y sincronizar', '', 'primary')}</div>`)}
       ${card('Avisos', `<p class="muted">Recordatorios del navegador; solo suenan con la app abierta.</p>${btn('ask-notify', 'Activar avisos')}`)}
-      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Metas y Vision Board · Espacio personal · IA con Gemini · Herramientas de tecnología · Correo</p>')}
+      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Espacio personal · IA con Gemini · Herramientas de tecnología · Correo</p>')}
     </div>`;
   }
 };
@@ -273,6 +276,7 @@ const MODULES = [
   { id: 'gym', label: 'Gym', icon: '💪', group: 'Personal', optional: true },
   { id: 'habitos', label: 'Hábitos', icon: '🌱', group: 'Personal', optional: true },
   { id: 'finanzas', label: 'Finanzas', icon: '💰', group: 'Personal', optional: true },
+  { id: 'metas', label: 'Metas', icon: '🎯', group: 'Personal', optional: true },
   { id: 'ajustes', label: 'Ajustes', icon: '⚙', group: 'Sistema' }
 ];
 const FONTS = {
@@ -324,7 +328,8 @@ function form(title, fields, values, onSave, onDelete) {
   const m = $('#modal');
   const field = ([k, label, type = 'text', opts]) => {
     const v = values[k] ?? '';
-    const control = type === 'select' ? `<select name="${k}">${opts.map(([o, l]) => `<option value="${esc(o)}" ${String(o) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+    const control = type === 'file' ? `<input name="${k}" type="file" accept="image/*">`
+      : type === 'select' ? `<select name="${k}">${opts.map(([o, l]) => `<option value="${esc(o)}" ${String(o) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
       : type === 'textarea' ? `<textarea name="${k}" rows="3">${esc(v)}</textarea>`
       : `<input name="${k}" type="${type}" ${type === 'number' ? 'step="any" min="0"' : ''} value="${esc(v)}" ${k === 'title' || k === 'name' ? 'required' : ''} ${opts?.required ? 'required' : ''}>`;
     return `<label>${label}${control}</label>`;
@@ -536,6 +541,7 @@ $('#search').addEventListener('input', e => {
     ...alive('events').filter(x => hit(x.title)).map(x => ['calendario', 'Evento', x.title]),
     ...alive('notes').filter(x => hit(x.text)).map(x => ['inicio', 'Nota', x.text]),
     ...alive('games').filter(x => hit(x.name)).map(x => ['diarias', 'Juego', x.name]),
+    ...alive('goals').filter(x => hit(x.title) || hit(x.notes)).map(x => ['metas', 'Meta', x.title]),
     ...alive('habits').filter(x => hit(x.name)).map(x => ['habitos', 'Hábito', x.name]),
     ...alive('tx').filter(x => hit(x.desc) || hit(x.cat)).map(x => ['finanzas', 'Movimiento', x.desc || x.cat]),
     ...alive('gym').flatMap(d => d.ex.filter(x => hit(x.name)).map(x => ['gym', d.name, x.name]))

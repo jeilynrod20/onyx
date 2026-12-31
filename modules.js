@@ -174,3 +174,72 @@ const MODULE_ACTIONS = {
 const MODULE_CHANGES = {
   habit: el => setCheck(habitKey(byId('habits', el.dataset.id), el.dataset.date), el.checked ? 1 : 0)
 };
+
+/* ================= Metas, Wishlist y Vision Board ================= */
+const GOAL_TYPES = [['meta', 'Meta personal'], ['viaje', 'Viaje'], ['compra', 'Wishlist'], ['proyecto', 'Proyecto']];
+const GOAL_TERMS = [['corto', 'Corto plazo'], ['medio', 'Mediano plazo'], ['largo', 'Largo plazo']];
+const IMG_LIMIT = 3 * 1024 * 1024; // las imágenes comparten el espacio del navegador con tus registros
+const safeImg = s => /^data:image\/(jpeg|png|webp);base64,/.test(s || '') ? s : '';
+const imageBytes = () => alive('goals').reduce((n, g) => n + (g.img?.length || 0), 0);
+
+// Si la meta está ligada a un ahorro, el avance sale de los abonos.
+function goalProgress(g) {
+  if (g.done) return 100;
+  const s = g.saving && byId('savings', g.saving);
+  const p = s && !s.deleted ? savedFor(s) * 100 / (s.target || 1) : +g.progress || 0;
+  return Math.max(0, Math.min(100, Math.round(p)));
+}
+function goalCard(g) {
+  const pct = goalProgress(g), label = list => (list.find(x => x[0] === g[list === GOAL_TYPES ? 'type' : 'term']) || list[0])[1];
+  const img = safeImg(g.img);
+  return `<article class="card goal">${img ? `<img src="${esc(img)}" alt="${esc(g.title)}">` : ''}
+    <div class="head"><h3>${g.done ? '✅ ' : ''}${esc(g.title)}</h3>${btn('edit-goals', '✎', `data-id="${g.id}" aria-label="Editar"`)}</div>
+    <p class="muted">${label(GOAL_TYPES)} · ${label(GOAL_TERMS)}${g.date ? ' · ' + nice(g.date) : ''}${g.price ? ' · ' + money(g.price) : ''}</p>
+    ${g.notes ? `<p>${esc(g.notes)}</p>` : ''}<p class="muted">${pct}%</p>${bar(pct)}
+    <p>${btn('goal-done', g.done ? 'Reabrir' : 'Lograda', `data-id="${g.id}"`)}</p></article>`;
+}
+function goalsView() {
+  const all = alive('goals').sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.date || '9').localeCompare(b.date || '9'));
+  const f = ui.goalFilter;
+  const list = all.filter(g => f === 'todas' ? true : f === 'logradas' ? g.done : g.type === f && !g.done);
+  const filters = [['todas', 'Todas'], ...GOAL_TYPES, ['logradas', 'Logradas']];
+  const board = all.filter(g => safeImg(g.img));
+  return `${card('Metas y Wishlist', `<div class="wrap">${filters.map(([k, l]) => btn('goal-filter', l, `data-f="${k}"`, f === k ? 'on' : '')).join('')}</div>
+      <p class="muted">${all.filter(g => g.done).length} logradas de ${all.length}</p>`, btn('edit-goals', '+ Meta', '', 'primary'))}
+    <div class="grid">${list.map(goalCard).join('') || empty('No hay nada en esta vista.')}</div><br>
+    ${card('Vision Board', board.length ? `<div class="board">${board.map(g => `<button data-act="edit-goals" data-id="${g.id}"><img src="${esc(safeImg(g.img))}" alt=""><span>${esc(g.title)}</span></button>`).join('')}</div>` : empty('Agrega una imagen a una meta y aparecerá aquí.'))}
+    <p class="muted">Imágenes: ${(imageBytes() / 1048576).toFixed(1)} de ${IMG_LIMIT / 1048576} MB.</p>`;
+}
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 700 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.72);
+}
+function editGoal(id) {
+  const item = id ? byId('goals', id) : { type: 'meta', term: 'corto', progress: 0 };
+  const savings = [['', 'No, lo marco a mano'], ...alive('savings').map(s => [s.id, s.name])];
+  const fields = [['title', 'Título'], ['type', 'Tipo', 'select', GOAL_TYPES], ['term', 'Plazo', 'select', GOAL_TERMS], ['date', 'Fecha objetivo', 'date'],
+    ['progress', 'Avance (%)', 'number'], ['saving', 'Avance según una meta de ahorro', 'select', savings], ['price', 'Precio o presupuesto (RD$)', 'number'],
+    ['notes', 'Notas', 'textarea'], ['file', item.img ? 'Cambiar imagen' : 'Imagen', 'file'], ...(item.img ? [['keep', 'Imagen actual', 'select', [['si', 'Conservar'], ['no', 'Quitar']]]] : [])];
+  form('Meta', fields, { ...item, keep: 'si' }, async v => {
+    const { file, keep, ...data } = v;
+    let img = keep === 'no' ? '' : item.img || '';
+    if (file?.size) {
+      try {
+        const small = await shrinkImage(file);
+        if (imageBytes() - (item.img?.length || 0) + small.length > IMG_LIMIT) toast('No cabe otra imagen: quita alguna primero');
+        else img = small;
+      } catch (e) { toast('No pude leer esa imagen'); }
+    }
+    upsert('goals', { ...item, ...data, progress: Math.min(100, amount(data.progress)), price: amount(data.price), img });
+  }, id && (() => remove('goals', id)));
+}
+Object.assign(MODULE_ACTIONS, {
+  'edit-goals': d => editGoal(d.id),
+  'goal-filter': d => { ui.goalFilter = d.f; render(); },
+  'goal-done': d => { const g = byId('goals', d.id); upsert('goals', { id: g.id, done: !g.done }); }
+});

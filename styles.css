@@ -119,3 +119,10 @@ h3{font-size:1rem;margin-top:12px}
 table{width:100%;font-size:.8rem;text-align:right;border-collapse:collapse}
 th{text-align:left;font-weight:400;color:var(--muted)}
 @media(max-width:760px){.row:has(.hweek){flex-wrap:wrap}.row:has(.hweek) .grow{flex-basis:100%}}
+
+.goal img{width:100%;height:160px;object-fit:cover;border-radius:10px;margin-bottom:10px}
+.goal h3{margin:0;overflow-wrap:anywhere;min-width:0;flex:1}
+.board{columns:2 160px;column-gap:10px}
+.board button{display:block;width:100%;padding:0;margin-bottom:10px;overflow:hidden;break-inside:avoid}
+.board img{display:block;width:100%}
+.board span{display:block;padding:6px}
