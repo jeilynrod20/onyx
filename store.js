@@ -1,7 +1,7 @@
 /* Estado, guardado automático y fusión entre dispositivos (gana el cambio más reciente). */
 'use strict';
 const KEY = 'onyx.v1';
-const LISTS = ['games', 'gym', 'categories', 'links', 'tasks', 'events', 'notes', 'countdowns', 'habits', 'tx', 'bills', 'debts', 'savings', 'goals', 'memories', 'dates', 'prompts', 'favorites'];
+const LISTS = ['games', 'gym', 'categories', 'links', 'tasks', 'events', 'notes', 'countdowns', 'habits', 'tx', 'bills', 'debts', 'savings', 'goals', 'memories', 'dates', 'prompts', 'favorites', 'checklists'];
 
 function loadState() {
   const raw = localStorage.getItem(KEY);

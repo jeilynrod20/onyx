@@ -16,7 +16,7 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const PRIORITY = { alta: ['Alta', 'var(--bad)'], media: ['Media', 'var(--warn)'], baja: ['Baja', 'var(--ok)'] };
 const REPEAT = [['', 'No se repite'], ['daily', 'Cada día'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']];
 
-const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas', memoryFilter: 'todos', prompt: '', chat: [], aiBusy: false };
+const ui = { view: 'inicio', taskFilter: 'hoy', calView: 'mes', calDate: today(), gymDay: null, habitMonth: today().slice(0, 7), financeMonth: today().slice(0, 7), goalFilter: 'todas', memoryFilter: 'todos', prompt: '', chat: [], aiBusy: false, password: '', openList: '', tool: { ip: '', size: '', unit: 'GB', gb: '', mbps: '', len: '16', symbols: true } };
 
 /* ---------- recurrencia ---------- */
 function monthsLater(d, n) {
@@ -142,6 +142,7 @@ const VIEWS = {
   metas: goalsView,
   personal: personalView,
   ia: assistantView,
+  tec: techView,
   inicio() {
     const h = new Date().getHours(), t = today();
     const greet = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -266,7 +267,7 @@ const VIEWS = {
       ${card('Google Drive', `<p class="muted">Pega el Client ID de tu proyecto de Google Cloud (ver LEEME.md). Usa tu Drive personal, no el de la empresa.</p>
         <div class="wrap"><input id="cid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(Drive.clientId())}" aria-label="Client ID">${btn('save-cid', 'Guardar')}${btn('drive', 'Conectar y sincronizar', '', 'primary')}</div>`)}
       ${card('Avisos', `<p class="muted">Recordatorios del navegador; solo suenan con la app abierta.</p>${btn('ask-notify', 'Activar avisos')}`)}
-      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Herramientas de tecnología · Correo</p>')}
+      ${card('Próximas etapas (aún no disponibles)', '<p class="muted">Correo</p>')}
     </div>`;
   }
 };
@@ -282,6 +283,7 @@ const MODULES = [
   { id: 'metas', label: 'Metas', icon: '🎯', group: 'Personal', optional: true },
   { id: 'personal', label: 'Mi espacio', icon: '💜', group: 'Personal', optional: true },
   { id: 'ia', label: 'Asistente IA', icon: '✨', group: 'Herramientas', optional: true },
+  { id: 'tec', label: 'Tecnología', icon: '🛠', group: 'Herramientas', optional: true },
   { id: 'ajustes', label: 'Ajustes', icon: '⚙', group: 'Sistema' }
 ];
 const FONTS = {

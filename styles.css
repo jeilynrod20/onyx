@@ -135,3 +135,9 @@ th{text-align:left;font-weight:400;color:var(--muted)}
 .msg.model{border-left:3px solid var(--cyan)}
 .msg .memo{max-height:none;margin:4px 0}
 .clip{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.kv th{padding:3px 8px 3px 0}.kv td{overflow-wrap:anywhere}
+.kv{margin-top:8px}
+.secret{font-family:Consolas,monospace;font-size:1.1rem;overflow-wrap:anywhere;user-select:all}
+details.card summary{cursor:pointer}
+label.row{cursor:pointer}

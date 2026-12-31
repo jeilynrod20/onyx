@@ -408,3 +408,91 @@ Object.assign(MODULE_ACTIONS, {
   'ai-model': () => { localStorage.setItem(AI_MODEL, $('#ai-model').value.trim()); toast('Modelo guardado'); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'ai-input') ui.prompt = e.target.value; });
+/* ================= Herramientas de tecnología ================= */
+const ipText = n => [24, 16, 8, 0].map(s => (n >>> s) & 255).join('.');
+function subnet(text) {
+  const m = String(text).trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*\/\s*(\d{1,2})$/);
+  if (!m) return null;
+  const o = m.slice(1, 5).map(Number), bits = +m[5];
+  if (o.some(x => x > 255) || bits > 32) return null;
+  const ip = ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) >>> 0;
+  const mask = bits ? (0xffffffff << (32 - bits)) >>> 0 : 0;
+  const net = (ip & mask) >>> 0, broad = (net | ~mask) >>> 0, size = 2 ** (32 - bits);
+  const small = bits >= 31; // /31 y /32 no reservan red ni broadcast
+  return { Red: `${ipText(net)}/${bits}`, Máscara: ipText(mask), Wildcard: ipText(~mask >>> 0), Broadcast: small ? 'No aplica' : ipText(broad),
+    'Primer host': ipText(small ? net : net + 1), 'Último host': ipText(small ? broad : broad - 1), 'Hosts utilizables': (small ? size : size - 2).toLocaleString('es-DO') };
+}
+const UNITS = ['KB', 'MB', 'GB', 'TB'];
+// Base 1024, como muestra Windows.
+const storage = (value, unit) => Object.fromEntries(UNITS.map((u, i) => [u, (value * 1024 ** (UNITS.indexOf(unit) - i)).toLocaleString('es-DO', { maximumFractionDigits: 6 })]));
+function transferTime(gb, mbps) {
+  if (!(gb > 0 && mbps > 0)) return '';
+  const s = Math.max(1, Math.round(gb * 1024 * 8 * 1.048576 / mbps));
+  return `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min ${s % 60} s`;
+}
+function password(length, symbols) {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', ...(symbols ? ['!@#$%&*?-_=+'] : [])];
+  const all = sets.join(''), len = Math.min(64, Math.max(8, length || 16));
+  // Se descartan los valores que sesgarían el reparto.
+  const rnd = n => { const a = new Uint32Array(1), lim = 2 ** 32 - (2 ** 32 % n); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+  const chars = sets.map(s => s[rnd(s.length)]);
+  while (chars.length < len) chars.push(all[rnd(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) { const j = rnd(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+  return chars.join('');
+}
+
+const listItems = c => String(c.text || '').split('\n').map(s => s.trim()).filter(Boolean);
+const itemKey = (c, item) => `c|${c.id}|${item}`;
+const table = obj => `<table class="kv">${Object.entries(obj).map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>`;
+const toolOutput = {
+  net: () => { const r = subnet(ui.tool.ip); return r ? table(r) : ui.tool.ip ? empty('Escribe una dirección como 192.168.1.10/24.') : ''; },
+  unit: () => ui.tool.size === '' ? '' : table(storage(+ui.tool.size || 0, ui.tool.unit)),
+  time: () => { const t = transferTime(+ui.tool.gb, +ui.tool.mbps); return t ? table({ 'Tiempo estimado': t }) : ''; }
+};
+
+function techView() {
+  const t = ui.tool;
+  const inp = (k, label, extra = '') => `<label class="muted">${label} <input data-tool="${k}" value="${esc(t[k])}" ${extra}></label>`;
+  const lists = alive('checklists').map(c => {
+    const items = listItems(c), done = items.filter(i => check(itemKey(c, i))).length;
+    return `<details class="card" ${ui.openList === c.id ? 'open' : ''}><summary data-act="open-list" data-id="${c.id}"><b>${esc(c.title)}</b> <span class="muted">${done}/${items.length}</span></summary>${bar(items.length ? done * 100 / items.length : 0)}
+      ${items.map((item, i) => `<label class="row ${check(itemKey(c, item)) ? 'done' : ''}"><input type="checkbox" data-change="list-item" data-id="${c.id}" data-i="${i}" ${check(itemKey(c, item)) ? 'checked' : ''}><span class="grow title">${esc(item)}</span></label>`).join('')}
+      <p class="wrap">${btn('list-report', 'Exportar reporte', `data-id="${c.id}"`)}${btn('list-reset', 'Reiniciar', `data-id="${c.id}"`)}${btn('edit-checklists', 'Editar', `data-id="${c.id}"`)}</p></details>`;
+  }).join('');
+  return `<div class="grid">
+    ${card('Calculadora de subredes', `${inp('ip', 'Dirección / prefijo', 'placeholder="192.168.1.10/24" inputmode="decimal"')}<div id="out-net">${toolOutput.net()}</div>`)}
+    ${card('Unidades de almacenamiento', `<div class="wrap">${inp('size', 'Cantidad', 'type="number" min="0" step="any"')}<select data-tool="unit" aria-label="Unidad">${UNITS.map(u => `<option ${t.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div><div id="out-unit">${toolOutput.unit()}</div>`)}
+    ${card('Tiempo de transferencia', `<div class="wrap">${inp('gb', 'Tamaño (GB)', 'type="number" min="0" step="any"')}${inp('mbps', 'Velocidad (Mbps)', 'type="number" min="0" step="any"')}</div><div id="out-time">${toolOutput.time()}</div><p class="muted">Teórico: la velocidad real suele ser menor.</p>`)}
+    ${card('Generador de contraseñas', `<div class="wrap">${inp('len', 'Longitud', 'type="number" min="8" max="64"')}<label class="muted"><input type="checkbox" data-tool="symbols" ${t.symbols ? 'checked' : ''}> Símbolos</label>${btn('pass-new', 'Generar', '', 'primary')}</div>
+      ${ui.password ? `<p class="secret">${esc(ui.password)}</p><div class="wrap">${btn('pass-copy', 'Copiar')}${btn('pass-clear', 'Borrar')}</div>` : ''}<p class="muted">No se guarda en ningún sitio. Guárdala en un gestor de contraseñas.</p>`)}
+  </div><br>
+  <div class="head"><h2>Checklists</h2>${btn('edit-checklists', '+ Checklist', '', 'primary')}</div>
+  <p class="muted">Plantillas genéricas: no anotes nombres de usuarios, equipos, direcciones ni otros datos de una empresa.</p>${lists || empty('Sin checklists.')}`;
+}
+
+Object.assign(MODULE_ACTIONS, {
+  'pass-new': () => { ui.password = password(+ui.tool.len, ui.tool.symbols); document.activeElement?.blur(); render(); },
+  'pass-copy': () => navigator.clipboard?.writeText(ui.password).then(() => toast('Copiada'), () => toast('No pude copiar')),
+  'pass-clear': () => { ui.password = ''; render(); },
+  'open-list': d => { setTimeout(() => { ui.openList = ui.openList === d.id ? '' : d.id; }); },
+  'list-reset': d => {
+    const c = byId('checklists', d.id);
+    if (!confirm('¿Desmarcar todos los puntos?')) return;
+    listItems(c).forEach(i => { if (check(itemKey(c, i))) setCheck(itemKey(c, i), 0); });
+  },
+  'list-report': d => {
+    const c = byId('checklists', d.id);
+    const lines = listItems(c).map(i => `[${check(itemKey(c, i)) ? 'x' : ' '}] ${i}`);
+    download(`reporte-${today()}.txt`, `${c.title}\r\nFecha: ${fmt(new Date(), { dateStyle: 'long' })}\r\n\r\n${lines.join('\r\n')}\r\n`, 'text/plain;charset=utf-8');
+  },
+  'edit-checklists': d => editor('checklists', 'Checklist', [['title', 'Nombre'], ['text', 'Un punto por línea', 'textarea']], {}, d.id)
+});
+Object.assign(MODULE_CHANGES, {
+  'list-item': el => { const c = byId('checklists', el.dataset.id); ui.openList = c.id; setCheck(itemKey(c, listItems(c)[el.dataset.i]), el.checked ? 1 : 0); }
+});
+document.addEventListener('input', e => {
+  const k = e.target.dataset?.tool;
+  if (!k) return;
+  ui.tool[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  for (const name in toolOutput) { const el = $('#out-' + name); if (el) el.innerHTML = toolOutput[name](); }
+});

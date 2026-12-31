@@ -19,6 +19,11 @@ function seedState() {
       ['gmail', 'Gmail', 'https://mail.google.com/'], ['youtube', 'YouTube', 'https://www.youtube.com/']
     ].map(([id, name, url]) => ({ id, name, url, t: 0 })),
     tasks: [], events: [], notes: [], countdowns: [], habits: [], tx: [], bills: [], debts: [], savings: [], goals: [], memories: [], dates: [], prompts: [], favorites: [],
+    checklists: [
+      ['pc-nueva', 'Preparar un equipo nuevo', 'Actualizar Windows y controladores\nUnir al dominio o cuenta correspondiente\nInstalar antivirus y verificar que actualiza\nInstalar programas base\nConfigurar impresoras\nProbar red e internet\nConfigurar respaldo\nRegistrar en el inventario oficial\nEntregar y confirmar con quien lo usa'],
+      ['diagnostico', 'Diagnóstico de red', 'Revisar cable o señal wifi\nComprobar la dirección IP (ipconfig /all)\nPing a la puerta de enlace\nPing a una IP externa\nProbar resolución DNS (nslookup)\nRevisar proxy y firewall\nReiniciar el adaptador\nDocumentar la solución en el ticket'],
+      ['baja', 'Baja de una cuenta', 'Confirmar la solicitud por el canal oficial\nDeshabilitar la cuenta\nCambiar la contraseña\nQuitar grupos y accesos\nRevocar sesiones y VPN\nRespaldar la información necesaria\nRecuperar equipos y licencias\nCerrar el ticket']
+    ].map(([id, title, text]) => ({ id, title, text, t: 0 })),
     checks: {}
   };
 }
