@@ -126,6 +126,7 @@ function notifications() {
     if (check(gameKey(g))) return;
     if ((g.slot === 'Mañana' && now.getHours() >= 6) || (g.slot === 'Noche' && now.getHours() >= 20)) out.push(`🎮 Diarias pendientes: ${g.name}`);
   });
+  gtDue().forEach(x => out.push(`✔ Google Tasks: ${x.title}`));
   duePayments().filter(x => x.date > t && x.date <= iso(addDays(ahora(), 3))).forEach(x => out.push(`💳 Vence ${nice(x.date)}: ${x.title}`));
   const habits = habitsToday().filter(h => !check(habitKey(h, t)));
   if (habits.length && now.getHours() >= 18) out.push(`🌱 Hábitos pendientes: ${habits.length}`);
@@ -166,12 +167,13 @@ const VIEWS = {
     return `<section class="card hero"><div><h1>${greet}${S.settings.name ? ', ' + esc(S.settings.name) : ''}</h1><div class="muted">${fmt(ahora(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <p>${dueToday.length} tareas para hoy · ${games.length - gDone} diarias por hacer · ${gym ? esc(gym.name) : 'descanso de gym'}</p></div>
         <div class="wrap">${artImg()}<div class="clock" id="clock"></div></div></section>
-      <div class="stats">${stat('Pendientes', pending.length + (games.length - gDone) + (gym && gp.pct < 100 ? 1 : 0) + habitsToday().filter(h => !check(habitKey(h, t))).length)}${stat('Completadas hoy', doneToday)}${stat('Diarias', `${gDone}/${games.length}`, games.length ? gDone * 100 / games.length : 0)}${stat('Gym de hoy', gym ? gp.pct + '%' : 'Descanso', gym ? gp.pct : undefined)}</div>
+      <div class="stats">${stat('Pendientes', pending.length + (games.length - gDone) + (gym && gp.pct < 100 ? 1 : 0) + habitsToday().filter(h => !check(habitKey(h, t))).length + gtDue().length)}${stat('Completadas hoy', doneToday)}${stat('Diarias', `${gDone}/${games.length}`, games.length ? gDone * 100 / games.length : 0)}${stat('Gym de hoy', gym ? gp.pct + '%' : 'Descanso', gym ? gp.pct : undefined)}</div>
       <div class="grid">
         ${card('Diarias', games.map(gameRow).join('') || empty('Sin juegos.'))}
         ${hidden('habitos') ? '' : card('Hábitos de hoy', habitsToday().map(habitRow).join('') || empty('Sin hábitos para hoy.'), btn('new-habit', '+ Hábito'))}
         ${hidden('finanzas') ? '' : card('Próximos pagos', duePayments().slice(0, 4).map(payRow).join('') || empty('Sin vencimientos.'), btn('edit-bills', '+ Pago'))}
         ${hidden('metas') ? '' : card('Mis metas', alive('goals').filter(g => !g.done).slice(0, 4).map(g => `<div class="row"><div class="grow">${esc(g.title)}${bar(goalProgress(g))}</div><b>${goalProgress(g)}%</b></div>`).join('') || empty('Sin metas activas.'), btn('edit-goals', '+ Meta'))}
+        ${hidden('tareas') ? '' : gtCard(true)}
         ${card('Para hoy', dueToday.map(taskRow).join('') || empty('Nada pendiente para hoy.'), btn('new-task', '+ Tarea', '', 'primary'))}
         ${card('Calendario', miniCal(t))}
         ${card('Próximos 14 días', next || empty('Sin eventos ni vencimientos.'), btn('new-event', '+ Evento'))}
@@ -197,6 +199,7 @@ const VIEWS = {
     return card('Tareas', `<div class="wrap">${filters.map(([k, l]) => btn('filter', l, `data-f="${k}"`, f === k ? 'on' : '')).join('')}</div>
       <p class="muted">Progreso de la semana: ${pct}%</p>${bar(pct)}
       ${list.map(taskRow).join('') || empty('No hay tareas en esta vista.')}`, btn('new-task', '+ Tarea', '', 'primary'))
+      + gtCard(false)
       + card('Categorías', `<div class="wrap">${alive('categories').map(c => btn('edit-category', `<span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}`, `data-id="${c.id}"`)).join('')}</div>`, btn('new-category', '+ Categoría'));
   },
 
@@ -488,7 +491,7 @@ const ACTIONS = {
   export: () => download(`onyx-respaldo-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'),
   wipe: () => {
     if (!confirm('Se borrarán los datos guardados en ESTE dispositivo. Descarga un respaldo antes. No se borra la copia de Drive. ¿Continuar?')) return;
-    localStorage.removeItem(KEY); localStorage.removeItem(AI_KEY); ui.chat = []; S = seedState(); render();
+    localStorage.removeItem(KEY); localStorage.removeItem(AI_KEY); localStorage.removeItem(GT_KEY); Object.assign(GT, { token: null, items: [], lists: [], at: 0 }); ui.chat = []; S = seedState(); render();
   },
   'save-cid': () => { Drive.setClientId($('#cid').value); toast('Client ID guardado en este dispositivo'); },
   drive: () => Drive.connect().then(() => { render(); toast('Sincronizado con Drive'); }).catch(e => toast(e.message)),
