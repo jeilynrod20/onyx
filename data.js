@@ -18,7 +18,7 @@ function seedState() {
       ['drive', 'Google Drive', 'https://drive.google.com/'], ['gcal', 'Google Calendar', 'https://calendar.google.com/'],
       ['gmail', 'Gmail', 'https://mail.google.com/'], ['youtube', 'YouTube', 'https://www.youtube.com/']
     ].map(([id, name, url]) => ({ id, name, url, t: 0 })),
-    tasks: [], events: [], notes: [], countdowns: [],
+    tasks: [], events: [], notes: [], countdowns: [], habits: [], tx: [], bills: [], debts: [], savings: [],
     checks: {}
   };
 }

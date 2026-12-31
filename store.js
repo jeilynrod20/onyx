@@ -1,7 +1,7 @@
 /* Estado, guardado automático y fusión entre dispositivos (gana el cambio más reciente). */
 'use strict';
 const KEY = 'onyx.v1';
-const LISTS = ['games', 'gym', 'categories', 'links', 'tasks', 'events', 'notes', 'countdowns'];
+const LISTS = ['games', 'gym', 'categories', 'links', 'tasks', 'events', 'notes', 'countdowns', 'habits', 'tx', 'bills', 'debts', 'savings'];
 
 function loadState() {
   const raw = localStorage.getItem(KEY);
@@ -18,7 +18,9 @@ function loadState() {
 function mergeStates(a, b) {
   const out = { version: 1 };
   out.settings = (b.settings?.t ?? 0) >= (a.settings?.t ?? 0) ? { ...a.settings, ...b.settings } : { ...b.settings, ...a.settings };
-  for (const k of LISTS) {
+  // Se conservan también listas de versiones más nuevas que esta.
+  const extra = Object.keys({ ...a, ...b }).filter(k => Array.isArray(a[k] || b[k]));
+  for (const k of new Set([...LISTS, ...extra])) {
     const map = new Map((a[k] || []).map(x => [x.id, x]));
     for (const x of b[k] || []) {
       const prev = map.get(x.id);
